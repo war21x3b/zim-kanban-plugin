@@ -14,7 +14,11 @@ import logging
 from zim.plugins import PluginClass, find_extension
 from zim.gui.notebookview import NotebookViewExtension
 from zim.gui.widgets import RIGHT_PANE, PANE_POSITIONS
-from zim.config import StringAllowEmpty
+try:
+	from zim.config.dicts import StringAllowEmpty
+except ImportError:
+	# zim < 0.77
+	from zim.config import StringAllowEmpty
 from zim.signals import DelayedCallback
 from zim.notebook import NotebookExtension
 

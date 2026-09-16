@@ -17,7 +17,7 @@ checkbox tasks from all pages as a kanban board in the side pane.
 
 ## Requirements
 
-- Zim 0.70 or newer (tested on 0.75.1)
+- Zim 0.70 or newer (tested on 0.75.1 and 0.77.2)
 - Python 3
 - GTK 3 / PyGObject (already required by Zim)
 
@@ -32,10 +32,39 @@ checkbox tasks from all pages as a kanban board in the side pane.
    ```
 
    The folder name inside `~/.local/share/zim/plugins/` **must** be
-   `zim_kanban`.
+   `zim_kanban` (with an underscore, not a hyphen).
 
 3. Restart Zim.
 4. Enable the plugin: **Edit → Preferences → Plugins → Kanban Board**.
+
+## Troubleshooting
+
+If the plugin does not show up in the Preferences dialog or cannot be enabled:
+
+1. **Check the folder name**. The plugin folder must be named `zim_kanban`
+   inside `~/.local/share/zim/plugins/`. If you downloaded the repository as
+   a ZIP file, GitHub may have named the folder `zim-kanban-plugin` — rename
+   it to `zim_kanban` or use a symlink as shown above.
+
+2. **Check the folder contents**. The folder must contain `__init__.py`,
+   `gui.py`, and `editing.py`.
+
+3. **Run Zim in debug mode** to see the exact error:
+
+   ```bash
+   zim -D
+   ```
+
+   Then open **Edit → Preferences → Plugins** and try to enable the plugin.
+   Any import or loading error will be printed to the terminal.
+
+4. **Test the import manually**:
+
+   ```bash
+   python3 -c "from zim.plugins import PluginManager; PluginManager.load_plugin('zim_kanban'); print('OK')"
+   ```
+
+   If this prints an error, the traceback will show exactly what went wrong.
 
 ## Usage
 

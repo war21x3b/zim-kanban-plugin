@@ -13,7 +13,11 @@ import logging
 
 from zim.notebook import Path
 from zim.formats import ParseTree, UNCHECKED_BOX, CHECKED_BOX, BULLETLIST, NUMBEREDLIST, LISTITEM, TAG
-from zim.tokenparser import TEXT, END, tokens_to_text
+try:
+	from zim.parse.tokenlist import TEXT, END, tokens_to_text
+except ImportError:
+	# zim < 0.77
+	from zim.tokenparser import TEXT, END, tokens_to_text
 
 logger = logging.getLogger('zim.plugins.zim_kanban')
 
