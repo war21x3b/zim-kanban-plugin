@@ -33,6 +33,7 @@ TASKID_COL = 0
 DESC_COL = 1
 PAGE_COL = 2
 COLOR_COL = 3
+PAGE_DISP_COL = 4
 
 CARD_TARGET_NAME = 'application/x-zim-kanban-card'
 
@@ -71,12 +72,14 @@ class KanbanCardTreeView(Gtk.TreeView):
 	}
 
 	def __init__(self):
-		model = Gtk.ListStore(int, str, str, str)
+		model = Gtk.ListStore(int, str, str, str, str)
 		Gtk.TreeView.__init__(self, model)
 		self.set_headers_visible(False)
-		self.set_tooltip_column(PAGE_COL)
+		self.set_has_tooltip(True)
 		self.get_selection().set_mode(Gtk.SelectionMode.SINGLE)
 
+		# Task text gets all available space and is ellipsized at the end;
+		# the page name is shown small and dimmed on the right
 		cell = Gtk.CellRendererText()
 		cell.set_property('ellipsize', Pango.EllipsizeMode.END)
 		column = Gtk.TreeViewColumn(_('Task'), cell, text=DESC_COL) # T: column header
@@ -84,11 +87,15 @@ class KanbanCardTreeView(Gtk.TreeView):
 		column.set_cell_data_func(cell, self._cell_data_func)
 		self.append_column(column)
 
-		cell = Gtk.CellRendererText()
-		cell.set_property('ellipsize', Pango.EllipsizeMode.START)
-		column = Gtk.TreeViewColumn(_('Page'), cell, text=PAGE_COL) # T: column header
-		column.set_cell_data_func(cell, self._cell_data_func)
-		self.append_column(column)
+		page_cell = Gtk.CellRendererText()
+		page_cell.set_property('scale', 0.8)
+		page_cell.set_property('foreground', 'gray')
+		page_cell.set_property('ellipsize', Pango.EllipsizeMode.END)
+		page_cell.set_property('width-chars', 8)
+		page_cell.set_property('max-width-chars', 8)
+		column.pack_start(page_cell, False)
+		column.add_attribute(page_cell, 'text', PAGE_DISP_COL)
+		column.set_cell_data_func(page_cell, self._cell_data_func)
 
 		targets = [Gtk.TargetEntry.new(CARD_TARGET_NAME, Gtk.TargetFlags.SAME_APP, 0)]
 		self.enable_model_drag_source(Gdk.ModifierType.BUTTON1_MASK, targets, Gdk.DragAction.MOVE)
@@ -97,6 +104,24 @@ class KanbanCardTreeView(Gtk.TreeView):
 		self.connect('drag-data-get', self.on_drag_data_get)
 		self.connect('drag-data-received', self.on_drag_data_received)
 		self.connect('drag-data-delete', self.on_drag_data_delete)
+		self.connect('query-tooltip', self.on_query_tooltip)
+
+	def on_query_tooltip(self, treeview, x, y, keyboard, tooltip):
+		if keyboard:
+			model, iter = treeview.get_selection().get_selected()
+			if iter is None:
+				return False
+		else:
+			pos = treeview.get_path_at_pos(x, y)
+			if pos is None:
+				return False
+			iter = treeview.get_model().get_iter(pos[0])
+		model = treeview.get_model()
+		tooltip.set_text('%s\n%s' % (
+			model.get_value(iter, DESC_COL),
+			model.get_value(iter, PAGE_COL),
+		))
+		return True
 
 	def _cell_data_func(self, column, cell, model, iter, data):
 		color = model.get_value(iter, COLOR_COL)
@@ -165,7 +190,9 @@ class KanbanColumn(Gtk.VBox):
 		model = self.treeview.get_model()
 		model.clear()
 		for task_id, description, pagename in rows:
-			model.append((task_id, description, pagename, project_color(description)))
+			short_page = pagename.split(':')[-1] # last part of "Parent:Child"
+			model.append((task_id, description, pagename,
+				project_color(description), short_page))
 
 
 class KanbanBoardWidget(Gtk.HBox, WindowSidePaneWidget):

@@ -3,6 +3,8 @@
 A third-party plugin for [Zim Desktop Wiki](https://zim-wiki.org/) that shows
 checkbox tasks from all pages as a kanban board in the side pane.
 
+![Kanban board in the side pane](screenshot.png)
+
 ## Features
 
 - **Tag-based columns**: tasks are distributed over columns by tags, e.g.
