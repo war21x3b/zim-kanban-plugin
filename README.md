@@ -97,7 +97,9 @@ The board appears in the side pane and shows the tasks in columns:
 | `@doing` | Doing |
 | checkbox checked | Done |
 
-Columns can be configured in the plugin preferences.
+Columns can be configured in the plugin preferences: you can rename them,
+add new ones or remove existing ones. The **Inbox** column (tasks without a
+column tag) can be renamed or hidden as well.
 
 ### Project markers
 
@@ -123,8 +125,28 @@ All tasks with the same marker share one background color.
 Open **Edit → Preferences → Plugins → Kanban Board → Configure**.
 
 - **Columns**: comma-separated list of `Name:tag` pairs, e.g.
-  `Backlog:todo, Doing:doing, Done:done`.
+  `Backlog:todo, Doing:doing, Done:done`. Rename columns here, add new
+  `Name:tag` pairs, or remove entries to delete columns. The order in this
+  list is the left-to-right order on the board. Parts without `:` use the
+  name itself as tag.
+- **Inbox column name**: display name of the column for tasks without a
+  column tag (default `Inbox`).
+- **Show the Inbox column**: uncheck to hide tasks that have no column tag.
+- **Tag for completed tasks**: the tag that identifies the "Done" column
+  (default `done`). Completed checkbox tasks are shown in the column with
+  this tag; remove that column to hide completed tasks.
 - **Position**: where the board appears in the window.
+
+For example, to keep only three columns named "New", "In progress" and
+"Finished" and use `@wip`/`@closed` tags:
+
+```text
+Columns:            In progress:wip, Finished:closed
+Inbox column name:  New
+Tag for completed:  closed
+```
+
+Any number of columns is supported, including none (only Inbox).
 
 ## License
 

@@ -31,6 +31,8 @@ from .gui import KanbanBoardWidget
 logger = logging.getLogger('zim.plugins.zim_kanban')
 
 DEFAULT_COLUMNS = 'Backlog:todo, Doing:doing, Done:done'
+DEFAULT_INBOX_NAME = 'Inbox'
+DEFAULT_DONE_TAG = 'done'
 
 # Properties for our own TasksIndexer instance - same defaults as the
 # tasklist plugin, so the table content matches what tasklist would build
@@ -63,6 +65,12 @@ the checkbox state in the source page.
 	plugin_preferences = (
 		# key, type, label, default
 		('columns', 'string', _('Columns (format: "Name:tag, ...")'), DEFAULT_COLUMNS, StringAllowEmpty),
+			# T: preferences option
+		('inbox_name', 'string', _('Inbox column name'), DEFAULT_INBOX_NAME, StringAllowEmpty),
+			# T: preferences option
+		('show_inbox', 'bool', _('Show the Inbox column'), True),
+			# T: preferences option
+		('done_tag', 'string', _('Tag for completed tasks'), DEFAULT_DONE_TAG, StringAllowEmpty),
 			# T: preferences option
 		('pane', 'choice', _('Position in the window'), RIGHT_PANE, PANE_POSITIONS),
 			# T: preferences option
@@ -141,13 +149,17 @@ class KanbanNotebookViewExtension(NotebookViewExtension):
 	def on_preferences_changed(self, preferences):
 		if self._widget is None:
 			self._widget = KanbanBoardWidget(
-				self.pageview.notebook, self.navigation,
-				preferences['columns'], self.uistate
+				self.pageview.notebook, self.navigation, self.uistate
 			)
 			self.add_sidepane_widget(self._widget, 'pane')
 
 			nb_ext = find_extension(self.pageview.notebook, KanbanNotebookExtension)
 			callback = DelayedCallback(10, self._widget.refresh)
 			self.connectto(nb_ext, 'tasklist-changed', callback)
-		else:
-			self._widget.set_columns(preferences['columns'])
+
+		self._widget.set_columns(
+			preferences['columns'],
+			preferences['inbox_name'],
+			preferences['show_inbox'],
+			preferences['done_tag'],
+		)

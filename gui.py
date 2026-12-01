@@ -4,10 +4,11 @@
 '''Kanban board side pane widget.
 
 The board shows checkbox tasks from all pages in columns that are defined
-by tags (see the plugin preferences). The special "Done" column (tag
-"done") shows completed tasks. Cards can be dragged from one column to
-another, which updates the tag and/or the checkbox state in the source
-page.
+by tags (see the plugin preferences). The column whose tag equals the
+configured "done" tag (default "done") shows completed tasks. The Inbox
+column shows tasks without a column tag and can be renamed or hidden.
+Cards can be dragged from one column to another, which updates the tag
+and/or the checkbox state in the source page.
 '''
 
 import logging
@@ -205,7 +206,7 @@ class KanbanBoardWidget(Gtk.HBox, WindowSidePaneWidget):
 
 	title = _('_Kanban') # T: tab label for side pane
 
-	def __init__(self, notebook, navigation, columns_string, uistate):
+	def __init__(self, notebook, navigation, uistate):
 		Gtk.HBox.__init__(self)
 		self.notebook = notebook
 		self.navigation = navigation
@@ -213,29 +214,40 @@ class KanbanBoardWidget(Gtk.HBox, WindowSidePaneWidget):
 		self.set_spacing(6)
 		self.set_border_width(3)
 		self._columns = [] # list of KanbanColumn
-		self._columns_string = None
-		self.set_columns(columns_string)
+		self._inbox_column = None
+		self._done_column = None
+		self._done_tag = 'done'
+		self._columns_config = None
 
 	def _open_page(self, path):
 		if self.navigation is not None:
 			self.navigation.open_page(path)
 
-	def set_columns(self, columns_string):
-		if columns_string == self._columns_string:
+	def set_columns(self, columns_string, inbox_name='Inbox',
+					show_inbox=True, done_tag='done'):
+		config = (columns_string, inbox_name, bool(show_inbox), done_tag)
+		if config == self._columns_config:
 			return
-		self._columns_string = columns_string
+		self._columns_config = config
+		self._done_tag = (done_tag or '').strip()
 
 		for child in self.get_children():
 			self.remove(child)
 		self._columns = []
+		self._inbox_column = None
 		self._done_column = None
 
-		self._columns.append(KanbanColumn(_('Inbox'), None, self._open_page)) # T: column name for tasks without column tag
+		if show_inbox:
+			# T: column name for tasks without column tag
+			self._inbox_column = KanbanColumn(
+				inbox_name or _('Inbox'), None, self._open_page)
+			self._columns.append(self._inbox_column)
 		for name, tag in parse_columns(columns_string):
 			self._columns.append(KanbanColumn(name, tag, self._open_page))
 
 		for column in self._columns:
-			if column.tag and column.tag.lower() == 'done':
+			if column.tag and self._done_tag \
+			and column.tag.lower() == self._done_tag.lower():
 				self._done_column = column
 			column.connect('card-dropped', self.on_card_dropped)
 			self.pack_start(column, True, True, 0)
@@ -259,30 +271,38 @@ class KanbanBoardWidget(Gtk.HBox, WindowSidePaneWidget):
 	def refresh(self, *a):
 		rows = self._list_tasks()
 		cards = {column: [] for column in self._columns}
-		skipped = 0
+		orphans = 0
+		unplaced = 0
 		for row in rows:
 			pagename = row['name']
 			if not pagename:
-				skipped += 1
+				orphans += 1
 				continue
 			done = bool(row['status'])
-			if done and self._done_column is not None:
-				cards[self._done_column].append((row['id'], row['description'], pagename))
-			elif not done:
+			if done:
+				target = self._done_column
+			else:
 				tags = {t.lower() for t in (row['tags'] or '').split(',') if t}
-				target = self._columns[0] # Inbox
-				for column in self._columns[1:]:
-					if column is self._done_column:
+				target = self._inbox_column
+				for column in self._columns:
+					if column is self._done_column or not column.tag:
 						continue
 					if column.tag.lower() in tags:
 						target = column
 						break
-				cards[target].append((row['id'], row['description'], pagename))
+			if target is None:
+				unplaced += 1
+				continue
+			cards[target].append((row['id'], row['description'], pagename))
 
-		if skipped:
+		if orphans:
 			logger.warning(
 				'Kanban: skipped %i task(s) with no source page '
-				'(inconsistent index)', skipped
+				'(inconsistent index)', orphans
+			)
+		if unplaced:
+			logger.debug(
+				'Kanban: %i task(s) not shown (no matching column)', unplaced
 			)
 
 		for column, cards_in_column in cards.items():
@@ -321,14 +341,12 @@ class KanbanBoardWidget(Gtk.HBox, WindowSidePaneWidget):
 		elif not is_done_column and done:
 			new_state = False
 
-		column_tags = [c.tag for c in self._columns[1:] if c is not self._done_column]
-		if self._done_column is not None:
-			column_tags.append(self._done_column.tag)
+		column_tags = [c.tag for c in self._columns if c.tag]
 
 		old_tag = self._old_tag_for_row(row, column_tags)
 
-		# For the Done column the tag is always "done"; for Inbox it is None.
-		new_tag = 'done' if is_done_column else column.tag
+		# The tag of the target column; None for the Inbox column.
+		new_tag = column.tag
 
 		if old_tag == new_tag and new_state is None:
 			return # nothing to do
