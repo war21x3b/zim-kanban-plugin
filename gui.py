@@ -117,10 +117,12 @@ class KanbanCardTreeView(Gtk.TreeView):
 				return False
 			iter = treeview.get_model().get_iter(pos[0])
 		model = treeview.get_model()
-		tooltip.set_text('%s\n%s' % (
-			model.get_value(iter, DESC_COL),
-			model.get_value(iter, PAGE_COL),
-		))
+		pagename = model.get_value(iter, PAGE_COL)
+		description = model.get_value(iter, DESC_COL)
+		if pagename:
+			tooltip.set_text('%s\n%s' % (description, pagename))
+		else:
+			tooltip.set_text(description)
 		return True
 
 	def _cell_data_func(self, column, cell, model, iter, data):
@@ -184,12 +186,16 @@ class KanbanColumn(Gtk.VBox):
 	def on_row_activated(self, treeview, path, column):
 		model = treeview.get_model()
 		pagename = model[path][PAGE_COL]
+		if not pagename:
+			return
 		self._open_page_callback(Path(pagename))
 
 	def set_cards(self, rows):
 		model = self.treeview.get_model()
 		model.clear()
 		for task_id, description, pagename in rows:
+			if not pagename:
+				continue
 			short_page = pagename.split(':')[-1] # last part of "Parent:Child"
 			model.append((task_id, description, pagename,
 				project_color(description), short_page))
@@ -244,6 +250,7 @@ class KanbanBoardWidget(Gtk.HBox, WindowSidePaneWidget):
 				'SELECT tasklist.id, tasklist.description, tasklist.tags, '
 				'tasklist.status, pages.name '
 				'FROM tasklist LEFT JOIN pages ON tasklist.source = pages.id '
+				'WHERE pages.name IS NOT NULL '
 				'ORDER BY tasklist.id'
 			).fetchall()
 		except sqlite3.OperationalError:
@@ -252,10 +259,15 @@ class KanbanBoardWidget(Gtk.HBox, WindowSidePaneWidget):
 	def refresh(self, *a):
 		rows = self._list_tasks()
 		cards = {column: [] for column in self._columns}
+		skipped = 0
 		for row in rows:
+			pagename = row['name']
+			if not pagename:
+				skipped += 1
+				continue
 			done = bool(row['status'])
 			if done and self._done_column is not None:
-				cards[self._done_column].append((row['id'], row['description'], row['name']))
+				cards[self._done_column].append((row['id'], row['description'], pagename))
 			elif not done:
 				tags = {t.lower() for t in (row['tags'] or '').split(',') if t}
 				target = self._columns[0] # Inbox
@@ -265,7 +277,13 @@ class KanbanBoardWidget(Gtk.HBox, WindowSidePaneWidget):
 					if column.tag.lower() in tags:
 						target = column
 						break
-				cards[target].append((row['id'], row['description'], row['name']))
+				cards[target].append((row['id'], row['description'], pagename))
+
+		if skipped:
+			logger.warning(
+				'Kanban: skipped %i task(s) with no source page '
+				'(inconsistent index)', skipped
+			)
 
 		for column, cards_in_column in cards.items():
 			column.set_cards(cards_in_column)
@@ -282,6 +300,13 @@ class KanbanBoardWidget(Gtk.HBox, WindowSidePaneWidget):
 			return
 
 		if row is None:
+			return
+
+		if not row['pagename']:
+			logger.warning(
+				'Kanban: cannot move task %s: no source page (inconsistent index)',
+				task_id
+			)
 			return
 
 		done = bool(row['status'])

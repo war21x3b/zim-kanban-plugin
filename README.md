@@ -68,6 +68,15 @@ If the plugin does not show up in the Preferences dialog or cannot be enabled:
 
    If this prints an error, the traceback will show exactly what went wrong.
 
+5. **Tasks with no source page are skipped**. If the log shows a warning like
+   `Kanban: skipped N task(s) with no source page`, the task index contains
+   stale entries that no longer point to an existing page. The board simply
+   ignores them; running a full reindex of the notebook
+   (**Tools → Re-index notebook**, or `zim --index`) clears them.
+
+None of these steps modify your notebook content. The plugin only reads the
+task index and rewrites a single list item when you drag a card.
+
 ## Usage
 
 Write tasks on any page using Zim checkbox syntax:
